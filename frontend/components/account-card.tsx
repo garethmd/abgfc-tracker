@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Field } from "@/components/features/fixtures/fixture-form";
+import { SetPasswordForm } from "@/components/set-password-prompt";
 
 export function AccountCard() {
   const { me } = useMe();
@@ -17,8 +18,6 @@ export function AccountCard() {
   const [current, setCurrent] = useState("");
   const [next, setNext] = useState("");
   const change = $api.useMutation("post", "/api/v1/auth/change-password");
-  const setFirst = $api.useMutation("post", "/api/v1/auth/set-password");
-  const { refetch } = useMe();
 
   async function logout() {
     await fetchClient.POST("/api/v1/auth/logout");
@@ -30,14 +29,8 @@ export function AccountCard() {
   async function onChange(e: React.FormEvent) {
     e.preventDefault();
     try {
-      if (me.has_password) {
-        await change.mutateAsync({ body: { current_password: current, new_password: next } });
-      } else {
-        // They joined before passwords existed; being signed in is the proof.
-        await setFirst.mutateAsync({ body: { new_password: next } });
-        refetch();
-      }
-      toast.success(me.has_password ? "Password changed" : "Password set");
+      await change.mutateAsync({ body: { current_password: current, new_password: next } });
+      toast.success("Password changed");
       setOpen(false);
       setCurrent("");
       setNext("");
@@ -76,21 +69,21 @@ export function AccountCard() {
           <DialogHeader>
             <DialogTitle>{me.has_password ? "Change password" : "Set a password"}</DialogTitle>
           </DialogHeader>
-          <form onSubmit={onChange} className="space-y-4">
-            {!me.has_password && (
-              <p className="text-sm text-muted-foreground">
-                You joined before passwords, so you sign in with a link we email you.
-                Setting one means you can just sign in.
-              </p>
-            )}
-            {me.has_password && (
+          {me.has_password ? (
+            <form onSubmit={onChange} className="space-y-4">
               <Field label="Current password"><Input type="password" autoComplete="current-password" className="h-11" value={current} onChange={(e) => setCurrent(e.target.value)} required /></Field>
-            )}
-            <Field label="New password"><Input type="password" autoComplete="new-password" className="h-11" value={next} onChange={(e) => setNext(e.target.value)} minLength={8} required /></Field>
-            <Button type="submit" className="h-11 w-full" disabled={change.isPending || setFirst.isPending}>
-              {me.has_password ? "Change password" : "Set password"}
-            </Button>
-          </form>
+              <Field label="New password"><Input type="password" autoComplete="new-password" className="h-11" value={next} onChange={(e) => setNext(e.target.value)} minLength={8} required /></Field>
+              <Button type="submit" className="h-11 w-full" disabled={change.isPending}>Change password</Button>
+            </form>
+          ) : (
+            <>
+              <p className="text-sm text-muted-foreground">
+                You joined before the app had passwords. Choose one so you can sign in
+                with your email address and this password.
+              </p>
+              <SetPasswordForm onDone={() => setOpen(false)} />
+            </>
+          )}
         </DialogContent>
       </Dialog>
     </>

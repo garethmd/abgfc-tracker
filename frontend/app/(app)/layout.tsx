@@ -3,6 +3,7 @@
 import { MeProvider, useMeQuery } from "@/lib/me-context";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ErrorState } from "@/components/error-state";
+import { SetPasswordPrompt } from "@/components/set-password-prompt";
 
 export default function AppLayout({ children }: LayoutProps<"/">) {
   const me = useMeQuery();
@@ -16,5 +17,10 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
   }
   // A 401 here is already redirecting to /login (see lib/api/client.ts).
   if (me.error || !me.data) return <div className="p-6"><ErrorState error={me.error} onRetry={() => me.refetch()} /></div>;
-  return <MeProvider me={me.data} refetch={() => me.refetch()}>{children}</MeProvider>;
+  return (
+    <MeProvider me={me.data} refetch={() => me.refetch()}>
+      {children}
+      <SetPasswordPrompt />
+    </MeProvider>
+  );
 }

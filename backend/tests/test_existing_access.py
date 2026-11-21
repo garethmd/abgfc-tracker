@@ -89,30 +89,48 @@ def test_a_coach_account_is_never_treated_as_a_parent(
 # --- parents as the live table holds them today -----------------------------------
 
 
-def test_parent_with_no_password_and_no_passkey_keeps_their_email_link(
+def test_parent_with_no_password_is_asked_to_choose_one(
     client: TestClient, db, demo: DemoSeason, caplog
 ):
-    """Louise, Graham and Chris. The only way in they have is an emailed link, and it
-    has to keep working now that the button says "Forgotten your password?"."""
+    """Louise, Graham and Chris. "Forgotten your password?" used to email them the
+    sign-in link they had always had - which signed them in and asked nothing, so 30
+    days later they were stuck at the same password box. Chris went round that loop in
+    Nov 2026. Now the email is a link to choose one, which is also what signs them in."""
     _parent_row(db, demo, "graham@example.com", password=None)
     with caplog.at_level("INFO", logger="abgfc.email"):
         r = client.post(f"{API}/auth/forgot-password", json={"email": "graham@example.com"})
     assert r.status_code == 204
     text = "\n".join(rec.getMessage() for rec in caplog.records if rec.name == "abgfc.email")
-    assert "/signin/" in text and "/reset/" not in text  # the link they have always had
+    assert "/reset/" in text and "/signin/" not in text
+    assert "Choose a password for the ABGFC app" in text
 
-    assert client.post(f"{API}/auth/signin-link/{_link(caplog)}").status_code == 200
+    r = client.post(
+        f"{API}/auth/reset-password/{_link(caplog)}", json={"new_password": "their choice"}
+    )
+    assert r.status_code == 200, r.text
     me = client.get(f"{API}/auth/me").json()
-    assert me["has_password"] is False
+    assert me["has_password"] is True
     assert sorted(t["team"]["name"] for t in me["teams"]) == ["Blacks", "Blues", "Reds", "Whites"]
     assert client.get(f"{API}/team-seasons/{demo.team_season.id}/squad").status_code == 200
 
+    # The same account, the same child, and the password works from now on
+    db.expire_all()
+    user = db.scalar(select(User).where(User.email == "graham@example.com"))
+    assert len(user.guardian_of) == 1 and len(user.roles) == 1
+    fresh = TestClient(client.app)
+    assert (
+        fresh.post(
+            f"{API}/auth/login", json={"username": "graham@example.com", "password": "their choice"}
+        ).status_code
+        == 200
+    )
 
-def test_parent_with_a_passkey_and_no_password_still_gets_in_both_ways(
+
+def test_parent_with_a_passkey_and_no_password_keeps_it_when_choosing_one(
     client: TestClient, db, demo: DemoSeason, caplog
 ):
-    """Charlotte. A passkey retired her email link under the old rule; now that email is
-    only ever recovery, it works again - she must not be left with one brittle route."""
+    """Charlotte. Choosing a password through the emailed link adds a way in; it must
+    not take her passkey away."""
     user = _parent_row(db, demo, "charlotte@example.com", password=None, child="Max")
     from app.models import Passkey
 
@@ -126,29 +144,33 @@ def test_parent_with_a_passkey_and_no_password_still_gets_in_both_ways(
             ).status_code
             == 204
         )
-    assert "/signin/" in "\n".join(
-        r.getMessage() for r in caplog.records if r.name == "abgfc.email"
+    r = client.post(
+        f"{API}/auth/reset-password/{_link(caplog)}", json={"new_password": "her choice"}
     )
-    assert client.post(f"{API}/auth/signin-link/{_link(caplog)}").status_code == 200
-    assert client.get(f"{API}/auth/me").json()["passkey_count"] == 1
+    assert r.status_code == 200, r.text
+    me = client.get(f"{API}/auth/me").json()
+    assert me["passkey_count"] == 1 and me["has_password"] is True
 
 
-def test_a_legacy_parent_can_set_a_password_without_losing_anything(
-    client: TestClient, db, demo: DemoSeason, caplog
+def test_a_legacy_parent_already_signed_in_can_set_a_password(
+    client: TestClient, db, demo: DemoSeason
 ):
-    user = _parent_row(db, demo, "chris@example.com", password=None)
-    with caplog.at_level("INFO", logger="abgfc.email"):
-        client.post(f"{API}/auth/forgot-password", json={"email": "chris@example.com"})
-    client.post(f"{API}/auth/signin-link/{_link(caplog)}")
+    """Chris, who followed the old sign-in link and is signed in with no password. The
+    app nudges him to set one; being signed in is the proof."""
+    from app.config import get_settings
+    from app.core.security import SESSION_COOKIE, create_session_token
 
+    user = _parent_row(db, demo, "chris@example.com", password=None)
+    settings = get_settings()
+    client.cookies.set(
+        SESSION_COOKIE, create_session_token(user.id, settings.secret_key, user.session_version)
+    )
+    assert client.get(f"{API}/auth/me").json()["has_password"] is False
     assert (
         client.post(f"{API}/auth/set-password", json={"new_password": "their choice"}).status_code
         == 204
     )
-    # The same account, the same child, now with a password
-    db.expire_all()
-    user = db.scalar(select(User).where(User.email == "chris@example.com"))
-    assert len(user.guardian_of) == 1 and len(user.roles) == 1
+    assert client.get(f"{API}/auth/me").json()["has_password"] is True
     fresh = TestClient(client.app)
     assert (
         fresh.post(
@@ -200,7 +222,7 @@ def test_a_recent_session_survives_the_shorter_cookie(client: TestClient, db, de
 def test_a_session_older_than_the_window_is_asked_again(client: TestClient, db, demo: DemoSeason):
     """Shortening the window does sign out anyone idle longer than it - that is the point
     of an overall timeout. They are asked to sign in, not locked out: a password, a
-    passkey, or for the parents who predate passwords, the emailed link they still use."""
+    passkey, or for the parents who predate passwords, an emailed link to choose one."""
     from app.config import get_settings
     from app.core.security import SESSION_COOKIE, create_session_token
 

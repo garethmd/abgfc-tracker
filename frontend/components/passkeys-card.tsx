@@ -72,7 +72,7 @@ export function PasskeysCard() {
           <p className="text-sm text-muted-foreground">
             {me.has_password
               ? "You sign in with your password. Set up Face ID, a fingerprint or your phone's PIN and you can get in with a tap instead."
-              : "You sign in with a link emailed to you. Set up Face ID, a fingerprint or your phone's PIN and you can get in with a tap instead."}
+              : "You haven't chosen a password yet - do that in Account below. Set up Face ID, a fingerprint or your phone's PIN and you can get in with a tap as well."}
           </p>
         ) : (
           <ul className="divide-y divide-border/40">

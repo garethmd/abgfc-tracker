@@ -9,8 +9,9 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { PoweredBy } from "@/components/powered-by";
 
-/** Where a "forgotten password" email lands. The link proves the inbox; choosing a new
- *  password here is what signs them in, and it ends every other session. */
+/** Where a "forgotten password" email lands - and where a parent from before passwords
+ *  chooses their first. The link proves the inbox; choosing a password here is what
+ *  signs them in, and it ends every other session. */
 export default function ResetPasswordPage({ params }: PageProps<"/reset/[token]">) {
   const { token } = use(params);
   const [password, setPassword] = useState("");
@@ -44,9 +45,9 @@ export default function ResetPasswordPage({ params }: PageProps<"/reset/[token]"
           <h1 className="mt-4 text-xl font-semibold tracking-tight">Aldershot Boys &amp; Girls FC</h1>
         </div>
         <form onSubmit={onSubmit} className="space-y-4 rounded-xl bg-card p-6 shadow-sm ring-1 ring-border/60">
-          <h2 className="text-base font-semibold">Choose a new password</h2>
+          <h2 className="text-base font-semibold">Choose a password</h2>
           <div className="space-y-2">
-            <Label htmlFor="password">New password</Label>
+            <Label htmlFor="password">Password</Label>
             <Input
               id="password"
               type="password"

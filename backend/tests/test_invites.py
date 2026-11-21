@@ -338,44 +338,6 @@ def test_forgotten_password(auth_client: TestClient, demo: DemoSeason, caplog):
     )
 
 
-def test_a_parent_from_before_passwords_is_undisturbed(
-    auth_client: TestClient, db, demo: DemoSeason, caplog
-):
-    """Graham and Chris joined before passwords existed. Their emailed sign-in links
-    must keep working until they choose to set one."""
-    parent = _accept_as_parent(auth_client, demo.players["Archie"].id)
-    legacy = db.scalar(select(User).where(User.email == "mum@example.com"))
-    legacy.password_hash = None  # as their rows actually are
-    db.commit()
-
-    client = TestClient(auth_client.app)
-    with caplog.at_level("INFO", logger="abgfc.email"):
-        assert (
-            client.post(
-                f"{API}/auth/forgot-password", json={"email": "mum@example.com"}
-            ).status_code
-            == 204
-        )
-    text = "\n".join(rec.getMessage() for rec in caplog.records if rec.name == "abgfc.email")
-    assert "/signin/" in text  # the link they have always had, not a reset
-    assert client.post(f"{API}/auth/signin-link/{_link_from_log(caplog)}").status_code == 200
-    assert client.get(f"{API}/auth/me").json()["has_password"] is False
-
-    # And they can set one whenever they like, with no current password to give
-    assert (
-        parent.post(f"{API}/auth/set-password", json={"new_password": "chosen later"}).status_code
-        == 204
-    )
-    assert client.get(f"{API}/auth/me").json()["has_password"] is True
-    fresh = TestClient(auth_client.app)
-    assert (
-        fresh.post(
-            f"{API}/auth/login", json={"username": "mum@example.com", "password": "chosen later"}
-        ).status_code
-        == 200
-    )
-
-
 def test_signin_link_does_not_leak_who_has_an_account(auth_client: TestClient, caplog):
     client = TestClient(auth_client.app)
     with caplog.at_level("INFO", logger="abgfc.email"):

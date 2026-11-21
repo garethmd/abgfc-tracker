@@ -35,9 +35,13 @@ to fail. The session lasts 30 days — see **Sessions** below for why not longer
 **Passkeys remain, as an optional extra** — see below. Better for devices that support
 them, never required, never a blocker.
 
-**Parents who joined before passwords existed** keep their emailed sign-in links until
-they choose to set one in Settings → Account. Nothing forces them, and nobody was
-locked out by the change.
+**Parents who joined before passwords existed** are asked to choose one. "Forgotten your
+password, or never set one?" emails them the same `/reset/<token>` link as anyone else
+(worded "Choose a password for the ABGFC app"), and choosing one there is what signs them
+in. If they are already signed in, the app asks once per visit (`SetPasswordPrompt`,
+dismissible). It used to email them their old sign-in link instead, which let them in and
+asked nothing - so when the 30-day session lapsed they were back at a password box with no
+password, round and round. That happened to two parents in Nov 2026.
 
 ## Passwords
 

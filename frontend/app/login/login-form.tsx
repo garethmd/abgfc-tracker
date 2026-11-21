@@ -15,9 +15,9 @@ export function LoginForm() {
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
-  // Coaches have a password; parents are emailed a link. Password stays the default so
-  // nothing changes for the people who sign in every week.
-  const [mode, setMode] = useState<"password" | "link">("password");
+  // "recover" emails a link to choose a password - a new one, or a first one for the
+  // parents who joined before passwords existed.
+  const [mode, setMode] = useState<"password" | "recover">("password");
   const canUsePasskey = useSyncExternalStore(() => () => {}, passkeysSupported, () => false);
   const [email, setEmail] = useState("");
   const [linkSent, setLinkSent] = useState(false);
@@ -49,7 +49,7 @@ export function LoginForm() {
       setPending(false);
       // Dismissing the Face ID sheet isn't a failure worth a red message.
       if (err instanceof PasskeyCancelled) return;
-      setError("That didn't work. Try the sign-in link below, or ask your coach.");
+      setError("That didn't work. Try your password, or “Forgotten your password” below.");
     }
   }
 
@@ -74,8 +74,8 @@ export function LoginForm() {
       <div className="space-y-3 rounded-xl bg-card p-6 text-center shadow-sm ring-1 ring-border/60">
         <h2 className="text-base font-semibold">Check your email</h2>
         <p className="text-sm text-muted-foreground">
-          If {email.trim().toLowerCase()} has an account, a link to get back in is on its
-          way. It works once and doesn&apos;t last long.
+          If {email.trim().toLowerCase()} has an account, a link to choose a password is
+          on its way. It works once and doesn&apos;t last long.
         </p>
         <Button type="button" variant="ghost" className="h-11 w-full" onClick={() => { setLinkSent(false); setEmail(""); }}>
           Use a different address
@@ -84,7 +84,7 @@ export function LoginForm() {
     );
   }
 
-  if (mode === "link") {
+  if (mode === "recover") {
     return (
       <form onSubmit={onRequestLink} className="space-y-4 rounded-xl bg-card p-6 shadow-sm ring-1 ring-border/60">
         <div className="space-y-2">
@@ -120,7 +120,7 @@ Back to signing in
   return (
     <form onSubmit={onSubmit} className="space-y-4 rounded-xl bg-card p-6 shadow-sm ring-1 ring-border/60">
       <div className="space-y-2">
-        <Label htmlFor="username">Username</Label>
+        <Label htmlFor="username">Email or username</Label>
         <Input
           id="username"
           autoComplete="username"
@@ -159,10 +159,10 @@ Back to signing in
       )}
       <button
         type="button"
-        onClick={() => { setMode("link"); setError(null); }}
+        onClick={() => { setMode("recover"); setError(null); }}
         className="w-full text-center text-sm text-muted-foreground underline-offset-4 hover:underline"
       >
-Forgotten your password?
+Forgotten your password, or never set one?
       </button>
     </form>
   );

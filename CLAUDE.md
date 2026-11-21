@@ -26,8 +26,10 @@ authenticator is what it forbids. A **passkey is an optional extra** on top
 (`services/passkeys.py`), offered **only in Settings -> Signing in** today, never
 required: registration depends on the device and fails outright in some in-app browsers,
 so it can't be the only way in. Nothing offers one during onboarding, which is the known
-hole in the flow (`docs/12-roadmap.md`). Parents invited before passwords existed keep
-their emailed sign-in links until they set one - nothing forces a migration. Coaches
+hole in the flow (`docs/12-roadmap.md`). Parents invited before passwords existed are
+asked to choose one: "Forgotten your password?" emails them a choose-a-password link (never
+the old sign-in-only link, which left them stuck at the next session expiry), and a
+signed-in one gets a once-per-visit prompt. Coaches
 invite their own team's parents; removing an account is immediate. Sessions last 30 days
 from the last sign-in (NIST AAL1's overall timeout) and activity does **not** extend them;
 only reauthentication resets the clock.

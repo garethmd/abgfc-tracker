@@ -13,8 +13,9 @@ email address; both are `users.username`, which is why that column is 255 charac
 hold one, never a replacement. Email is used only to *recover* a password — which is what
 NIST SP 800-63B-4 permits, where an emailed link used as the routine authenticator is what
 it forbids, and what the first version of parent access did. Parents invited before
-passwords existed still have `password_hash = NULL` and keep their emailed links until
-they set one; `MeRead.has_password` is how the UI knows.
+passwords existed still have `password_hash = NULL`; recovery emails them the same
+choose-a-password link as anyone else, and the app prompts them once signed in.
+`MeRead.has_password` is how the UI knows.
 
 1. `POST /auth/login` with username + password over HTTPS.
 2. Password verified with **argon2id** (`argon2-cffi` defaults: memory-hard, ~50 ms).

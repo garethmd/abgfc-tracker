@@ -375,9 +375,11 @@ class InviteService:
     def forgot_password(self, email: str) -> None:
         """One door for "I can't get in", whichever kind of account it is.
 
-        A parent with a password gets a reset link - email used to recover, which is
-        what the standards permit. A parent from before passwords existed gets the
-        sign-in link they have always had, so this change disturbs nobody.
+        Everyone gets a link to choose a password - email used to recover, which is
+        what the standards permit. That includes the parents from before passwords
+        existed: they used to get their old sign-in link, which let them in and asked
+        nothing, so a month later the session lapsed and they were back at a password
+        box with no password. Choosing one here is what signs them in.
 
         Always succeeds from the caller's point of view: whether an address has an
         account is not something an unauthenticated request gets to learn.
@@ -385,10 +387,7 @@ class InviteService:
         user = self.users.get_by_email(email)
         if user is None or not user.is_active:
             return
-        if user.password_hash is None:
-            self._issue_signin(user, email)
-        else:
-            self._issue_reset(user, email)
+        self._issue_reset(user, email)
 
     def _issue_reset(self, user: User, email: str) -> None:
         raw, token_hash = new_login_token()
@@ -403,16 +402,24 @@ class InviteService:
         )
         self.db.commit()
         link = f"{self.settings.public_base_url.rstrip('/')}/reset/{raw}"
-        try:
-            EmailService(self.settings).send(
-                email,
-                "Reset your ABGFC password",
-                f"Hello{' ' + user.display_name if user.display_name else ''},\n\n"
-                f"Choose a new password for the ABGFC app here:\n\n{link}\n\n"
-                f"It works once and lasts {self.settings.reset_link_expiry_minutes} "
-                "minutes. If you didn't ask for it, ignore this email - your password "
-                "has not changed.\n",
+        hello = f"Hello{' ' + user.display_name if user.display_name else ''},\n\n"
+        lasts = f"It works once and lasts {self.settings.reset_link_expiry_minutes} minutes. "
+        if user.password_hash is None:
+            subject = "Choose a password for the ABGFC app"
+            body = (
+                f"{hello}You joined before the app had passwords. Choose one here and "
+                f"you'll be signed in:\n\n{link}\n\n{lasts}"
+                "If you didn't ask for it, ignore this email.\n"
             )
+        else:
+            subject = "Reset your ABGFC password"
+            body = (
+                f"{hello}Choose a new password for the ABGFC app here:\n\n{link}\n\n"
+                f"{lasts}If you didn't ask for it, ignore this email - your password "
+                "has not changed.\n"
+            )
+        try:
+            EmailService(self.settings).send(email, subject, body)
         except EmailError:
             pass  # they can ask for another
 
